@@ -134,6 +134,16 @@ std::optional<T> parseMessageBuffer(It begin, It end)
   return oResult;
 }
 
+template <typename T>
+void appendToByteStream(std::vector<uint8_t>& bytes, const T& value)
+{
+  using discovery::sizeInByteStream;
+  using discovery::toNetworkByteStream;
+  const auto offset = bytes.size();
+  bytes.resize(offset + sizeInByteStream(value));
+  toNetworkByteStream(value, bytes.data() + offset);
+}
+
 struct MessengerWrapper
 {
   MessengerWrapper(TestMessenger messenger)
@@ -176,6 +186,15 @@ TEST_CASE("UdpMessenger")
     v1::MessageBuffer buffer;
     const auto messageEnd = v1::detail::encodeMessage(
       peerId, kTtl, messageType, std::move(payload), begin(buffer));
+    pIface->incomingMessage(peerEndpoint, begin(buffer), messageEnd);
+  };
+
+  auto receiveRawPayload = [&](auto messageType, const std::vector<uint8_t>& payload)
+  {
+    v1::MessageBuffer buffer;
+    auto messageEnd = v1::detail::encodeMessage(
+      peerId, kTtl, messageType, discovery::makePayload(), begin(buffer));
+    messageEnd = std::copy(payload.begin(), payload.end(), messageEnd);
     pIface->incomingMessage(peerEndpoint, begin(buffer), messageEnd);
   };
 
@@ -471,6 +490,29 @@ TEST_CASE("UdpMessenger")
     REQUIRE(1 == observer.channelByes.size());
     CHECK(expectedByes.byes[0].id == observer.channelByes[0][0]);
     CHECK(expectedByes.byes[1].id == observer.channelByes[0][1]);
+  }
+
+  SECTION("ReceiveChannelByesWithTruncatedEntryDoesNotThrow")
+  {
+    auto payload = std::vector<uint8_t>{};
+    appendToByteStream(payload, discovery::PayloadEntryHeader{ChannelByes::key, 8});
+    payload.insert(payload.end(), {0, 0, 0, 0});
+
+    observer.channelByes.clear();
+    CHECK_NOTHROW(receiveRawPayload(v1::kChannelByes, payload));
+    // The datagram must be rejected, not accepted with a partial list of
+    // byes.
+    CHECK(observer.channelByes.empty());
+  }
+
+  SECTION("ReceivePingWithTruncatedEntryDoesNotThrow")
+  {
+    auto payload = std::vector<uint8_t>{};
+    appendToByteStream(payload, discovery::PayloadEntryHeader{link::HostTime::key, 8});
+    payload.insert(payload.end(), {0, 0, 0, 0});
+
+    CHECK_NOTHROW(receiveRawPayload(v1::kPeerAnnouncement, payload));
+    CHECK(0 == pIface->sentMessages.size());
   }
 
   SECTION("ReceiveChannelRequest")

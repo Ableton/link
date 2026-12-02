@@ -411,10 +411,18 @@ private:
     void receivePing(It payloadBegin, It payloadEnd, discovery::UdpEndpoint from)
     {
       std::optional<std::chrono::microseconds> oHostTime;
-      discovery::parsePayload<link::HostTime>(payloadBegin,
-                                              payloadEnd,
-                                              [&oHostTime](link::HostTime ht)
-                                              { oHostTime = std::move(ht.time); });
+      try
+      {
+        discovery::parsePayload<link::HostTime>(payloadBegin,
+                                                payloadEnd,
+                                                [&oHostTime](link::HostTime ht)
+                                                { oHostTime = std::move(ht.time); });
+      }
+      catch (const std::runtime_error& err)
+      {
+        info(mIo->log()) << "Ignoring ping in peer announcement message: " << err.what();
+        return;
+      }
 
       if (oHostTime)
       {
@@ -499,8 +507,16 @@ private:
     void receiveChannelByes(It payloadBegin, It payloadEnd)
     {
       auto byes = ChannelByes{};
-      discovery::parsePayload<ChannelByes>(
-        payloadBegin, payloadEnd, [&](const auto& b) { byes = std::move(b); });
+      try
+      {
+        discovery::parsePayload<ChannelByes>(
+          payloadBegin, payloadEnd, [&](const auto& b) { byes = b; });
+      }
+      catch (const std::runtime_error& err)
+      {
+        info(mIo->log()) << "Ignoring channel byes message: " << err.what();
+        return;
+      }
 
       std::vector<NodeId> byesVector;
       for (const auto& bye : byes.byes)
