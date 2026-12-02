@@ -107,6 +107,16 @@ TEST_CASE("NetworkByteStreamSerializable")
     CHECK(expectedArray == deserialized.first);
   }
 
+  SECTION("ArrayWithMoreElementsThanTheByteStreamCarriesThrows")
+  {
+    using namespace std;
+    using Array = array<uint16_t, 4>;
+    const auto bytes = vector<uint8_t>{0, 1, 2, 3, 4, 5};
+
+    CHECK_THROWS_AS(
+      Deserialize<Array>::fromNetworkByteStream(begin(bytes), end(bytes)), range_error);
+  }
+
   SECTION("VectorRoundtripByteStreamEncoding")
   {
     using namespace std;
@@ -123,6 +133,16 @@ TEST_CASE("NetworkByteStreamSerializable")
     const auto deserialized =
       Deserialize<Vector>::fromNetworkByteStream(begin(byteStream), end(byteStream));
     CHECK(expectedVector == deserialized.first);
+  }
+
+  SECTION("VectorWithMoreElementsThanTheByteStreamCarriesThrows")
+  {
+    using namespace std;
+    using Vector = vector<uint16_t>;
+    const auto bytes = vector<uint8_t>{0, 0, 0, 4, 0, 1, 2, 3, 4, 5};
+
+    CHECK_THROWS_AS(
+      Deserialize<Vector>::fromNetworkByteStream(begin(bytes), end(bytes)), range_error);
   }
 
   SECTION("2-TupleRoundtripByteStreamEncoding")

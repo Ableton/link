@@ -388,6 +388,10 @@ BytesIt deserializeContainer(BytesIt bytesBegin,
     *contBegin++ = newVal;
     ++numElements;
   }
+  if (numElements < maxElements)
+  {
+    throw range_error("Not enough bytes to deserialize container");
+  }
   return bytesBegin;
 }
 
