@@ -120,11 +120,13 @@ void parseByteStream(HandlerMap<It>& map, It bsBegin, const It bsEnd)
 
     // Ensure that the reported size of the entry does not exceed the
     // length of the byte stream
-    It valueEnd = valueBegin + header.size;
-    if (bsEnd < valueEnd)
+    using ItDiff = typename iterator_traits<It>::difference_type;
+    const auto remaining = distance(valueBegin, bsEnd);
+    if (remaining < 0 || static_cast<uint64_t>(remaining) < header.size)
     {
       throw range_error("Payload with incorrect size.");
     }
+    It valueEnd = valueBegin + static_cast<ItDiff>(header.size);
 
     // The next entry will start at the end of this one
     bsBegin = valueEnd;
