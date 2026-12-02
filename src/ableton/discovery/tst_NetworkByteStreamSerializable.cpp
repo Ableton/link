@@ -61,6 +61,34 @@ TEST_CASE("NetworkByteStreamSerializable")
     CHECK(expectedString == deserialized.first);
   }
 
+  SECTION("StringWithLengthExceedingByteStreamThrows")
+  {
+    using namespace std;
+    const auto bytes =
+      vector<uint8_t>{0, 0, 0, 8, 'a', 'b', 'c', 'd', 'X', 'X', 'X', 'X'};
+    const auto streamEnd = next(begin(bytes), 8);
+
+    CHECK_THROWS_AS(
+      Deserialize<string>::fromNetworkByteStream(begin(bytes), streamEnd), range_error);
+  }
+
+  SECTION("StringWithLengthBeyondDifferenceTypeThrows")
+  {
+    using namespace std;
+    // A length of 4 GiB minus one, which a 32-bit iterator difference type
+    // cannot represent. Compared as a signed value it becomes negative, so
+    // on 32-bit platforms the string would be read from a range that wraps
+    // around before the beginning of the stream (the string constructor then
+    // throws std::length_error, which this test would report as a failure).
+    // On 64-bit platforms the signed comparison already catches it, so this
+    // guards against the comparison regressing rather than reproducing a
+    // failure.
+    const auto bytes = vector<uint8_t>{0xff, 0xff, 0xff, 0xff, 'a', 'b', 'c', 'd'};
+
+    CHECK_THROWS_AS(
+      Deserialize<string>::fromNetworkByteStream(begin(bytes), end(bytes)), range_error);
+  }
+
   SECTION("ArrayRoundtripByteStreamEncoding")
   {
     using namespace std;

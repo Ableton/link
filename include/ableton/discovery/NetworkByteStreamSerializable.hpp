@@ -333,9 +333,16 @@ struct Deserialize<std::string>
   template <typename It>
   static std::pair<std::string, It> fromNetworkByteStream(It bytesBegin, It bytesEnd)
   {
-    const auto result = Deserialize<uint32_t>::fromNetworkByteStream(
-      std::move(bytesBegin), std::move(bytesEnd));
-    const auto endIt = std::next(result.second, result.first);
+    using ItDiff = typename std::iterator_traits<It>::difference_type;
+
+    const auto result =
+      Deserialize<uint32_t>::fromNetworkByteStream(std::move(bytesBegin), bytesEnd);
+    const auto remaining = std::distance(result.second, bytesEnd);
+    if (remaining < 0 || static_cast<uint64_t>(remaining) < result.first)
+    {
+      throw std::range_error("Parsing string from byte stream failed");
+    }
+    const auto endIt = std::next(result.second, static_cast<ItDiff>(result.first));
     return std::make_pair(std::string(result.second, endIt), endIt);
   }
 };

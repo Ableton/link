@@ -515,6 +515,27 @@ TEST_CASE("UdpMessenger")
     CHECK(0 == pIface->sentMessages.size());
   }
 
+  SECTION("ReceiveAnnouncementWithOverlongPeerNameDoesNotOverRead")
+  {
+    // The PeerInfo entry is the last one in the message and carries a 4 byte name, but
+    // the name declares a length of 64. Deserializing it must throw rather than read
+    // past the end of the received message. Without the length check, the announcement
+    // was still rejected afterwards because the entry was not consumed exactly, so the
+    // over-read was only reported when built with LINK_ENABLE_ASAN.
+    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
+    observer.announcements.clear();
+
+    auto payload = std::vector<uint8_t>{};
+    appendToByteStream(
+      payload, discovery::makePayload(link::SessionMembership{sessionId}));
+    appendToByteStream(payload, discovery::PayloadEntryHeader{PeerInfo::key, 8});
+    appendToByteStream(payload, std::uint32_t{64});
+    payload.insert(payload.end(), {'a', 'b', 'c', 'd'});
+
+    CHECK_NOTHROW(receiveRawPayload(v1::kPeerAnnouncement, payload));
+    CHECK(0 == observer.announcements.size());
+  }
+
   SECTION("ReceiveChannelRequest")
   {
     handler.channelRequests.clear();
