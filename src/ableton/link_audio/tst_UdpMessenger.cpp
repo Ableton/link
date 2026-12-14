@@ -371,6 +371,31 @@ TEST_CASE("UdpMessenger")
     CHECK(0 == messageCount);
   }
 
+  SECTION("SawIPv6EndpointOnIPv4InterfaceIsIgnored")
+  {
+    const auto v6Endpoint = discovery::UdpEndpoint{discovery::makeAddress("::1"), 1900};
+
+    CHECK_NOTHROW(messenger.sawLinkAudioEndpoint(peerId, v6Endpoint));
+
+    pIface->sentMessages.clear();
+    io.advanceTime(std::chrono::milliseconds(260));
+
+    CHECK(0 == pIface->sentMessages.size());
+  }
+
+  SECTION("SawIPv6EndpointOnIPv4InterfaceKeepsExistingReceiver")
+  {
+    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
+    CHECK_NOTHROW(messenger.sawLinkAudioEndpoint(
+      peerId, discovery::UdpEndpoint{discovery::makeAddress("::1"), 1900}));
+
+    pIface->sentMessages.clear();
+    io.advanceTime(std::chrono::milliseconds(260));
+
+    REQUIRE(1 == pIface->sentMessages.size());
+    CHECK(peerEndpoint == pIface->sentMessages[0].second);
+  }
+
   SECTION("PruneChannelsEndpoints")
   {
     const auto peer2Id = Id::random<Random>();

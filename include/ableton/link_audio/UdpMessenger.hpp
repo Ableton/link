@@ -161,6 +161,10 @@ public:
     {
       if (endpoint->address().is_v6())
       {
+        if (!mpImpl->mpInterface->endpoint().address().is_v6())
+        {
+          return;
+        }
         *endpoint = discovery::ipV6Endpoint(*mpImpl->mpInterface, *endpoint);
       }
       auto it =
