@@ -20,12 +20,15 @@
 #include <ableton/discovery/Payload.hpp>
 #include <ableton/discovery/test/Socket.hpp>
 #include <ableton/link/Measurement.hpp>
+#include <ableton/link/MeasurementService.hpp>
 #include <ableton/link/SessionId.hpp>
 #include <ableton/link/v1/Messages.hpp>
 #include <ableton/platforms/stl/Random.hpp>
 #include <ableton/test/CatchWrapper.hpp>
 #include <ableton/util/test/IoService.hpp>
 #include <array>
+#include <optional>
+#include <stdexcept>
 
 namespace ableton
 {
@@ -120,6 +123,16 @@ struct TFixture
   Measurement<MockClock, MockIoContext> mMeasurement;
 };
 
+PeerState makePeerStateWithMeasurementEndpoint(discovery::UdpEndpoint endpoint)
+{
+  using Random = ableton::platforms::stl::Random;
+  auto state = PeerState{};
+  state.nodeState.nodeId = NodeId::random<Random>();
+  state.nodeState.sessionId = NodeId::random<Random>();
+  state.measurementEndpoint = std::move(endpoint);
+  return state;
+}
+
 } // anonymous namespace
 
 TEST_CASE("PeerMeasurement")
@@ -184,6 +197,41 @@ TEST_CASE("PeerMeasurement")
     CHECK(2 == fixture.socket().sentMessages.size());
     CHECK(2 == fixture.mMeasurement.mpImpl->mData.size());
   }
+}
+
+TEST_CASE("PeerMeasurement | IPv6EndpointOnIPv4GatewayIsRejected")
+{
+  MockIoContext io;
+  auto socket = io.openUnicastSocket<512>({});
+  const auto state = makePeerStateWithMeasurementEndpoint(
+    discovery::UdpEndpoint(discovery::makeAddress("::1"), 9999));
+
+  CHECK_THROWS_AS((Measurement<MockClock, MockIoContext>(
+                    state,
+                    [](std::vector<double>) {},
+                    discovery::makeAddress("10.0.0.1"),
+                    MockClock{},
+                    util::Injected<MockIoContext>(io),
+                    socket)),
+                  std::runtime_error);
+  CHECK(socket.sentMessages.empty());
+}
+
+TEST_CASE("MeasurementService | IPv6EndpointOnIPv4GatewayFailsMeasurement")
+{
+  MockIoContext io;
+  MeasurementService<MockClock, MockIoContext&> service(
+    {}, {}, GhostXForm{}, MockClock{}, util::injectRef(io));
+
+  REQUIRE(service.endpoint().address().is_v4());
+
+  const auto state = makePeerStateWithMeasurementEndpoint(
+    discovery::UdpEndpoint(discovery::makeAddress("::1"), 9999));
+
+  std::optional<GhostXForm> result;
+  CHECK_NOTHROW(service.measurePeer(state, [&](GhostXForm xform) { result = xform; }));
+  REQUIRE(result.has_value());
+  CHECK(GhostXForm{} == *result);
 }
 
 } // namespace link

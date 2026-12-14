@@ -28,6 +28,7 @@
 #include <ableton/util/SafeAsyncHandler.hpp>
 #include <chrono>
 #include <memory>
+#include <stdexcept>
 
 namespace ableton
 {
@@ -98,11 +99,15 @@ struct Measurement
       {
         mEndpoint = state.measurementEndpoint;
       }
-      else
+      else if (address.is_v6())
       {
         auto v6Address = state.measurementEndpoint.address().to_v6();
         v6Address.scope_id(address.to_v6().scope_id());
         mEndpoint = {v6Address, state.measurementEndpoint.port()};
+      }
+      else
+      {
+        throw std::runtime_error("Measurement endpoint is IPv6 but gateway is IPv4");
       }
 
       const auto ht = HostTime{mClock.micros()};
