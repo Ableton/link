@@ -215,16 +215,15 @@ private:
     template <typename It>
     void receiveAudioBuffer(It begin, It end)
     {
-      static auto audioBuffer = AudioBuffer{};
-      AudioBuffer::fromNetworkByteStream(audioBuffer, begin, end);
+      AudioBuffer::fromNetworkByteStream(mAudioBuffer, begin, end);
 
       auto it = std::find_if(mSources.begin(),
                              mSources.end(),
                              [&](const auto& pSource)
-                             { return audioBuffer.channelId == pSource->id(); });
+                             { return mAudioBuffer.channelId == pSource->id(); });
       if (it != mSources.end())
       {
-        it->get()->receiveAudioBuffer(audioBuffer);
+        it->get()->receiveAudioBuffer(mAudioBuffer);
       }
     }
 
@@ -233,6 +232,7 @@ private:
     std::vector<std::unique_ptr<MainSinkProcessor>> mSinks;
     std::vector<std::unique_ptr<MainSourceProcessor>> mSources;
     Timer mProcessTimer;
+    AudioBuffer mAudioBuffer{};
   };
 
   std::shared_ptr<Impl> mpImpl;
