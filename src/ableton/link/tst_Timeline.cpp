@@ -19,6 +19,7 @@
 
 #include <ableton/link/Timeline.hpp>
 #include <ableton/test/CatchWrapper.hpp>
+#include <limits>
 
 namespace ableton
 {
@@ -47,6 +48,18 @@ TEST_CASE("Timeline")
     const auto end = toNetworkByteStream(tl120, begin(bytes));
     const auto result = Timeline::fromNetworkByteStream(begin(bytes), end);
     CHECK(tl120 == result.first);
+  }
+
+  SECTION("RejectOutOfRangeOriginFromByteStream")
+  {
+    // A time origin near the int64 limit would overflow toBeats/fromBeats
+    std::vector<std::uint8_t> bytes(sizeInByteStream(tl120));
+    auto it = toNetworkByteStream(tl120.tempo, begin(bytes));
+    it = toNetworkByteStream(tl120.beatOrigin, it);
+    discovery::toNetworkByteStream(
+      std::chrono::microseconds{std::numeric_limits<std::int64_t>::max()}, it);
+    CHECK_THROWS_AS(
+      Timeline::fromNetworkByteStream(begin(bytes), end(bytes)), std::range_error);
   }
 }
 

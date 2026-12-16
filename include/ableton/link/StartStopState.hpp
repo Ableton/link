@@ -83,6 +83,7 @@ struct StartStopState
       std::move(begin), std::move(end));
     auto state =
       StartStopState{get<0>(result.first), get<1>(result.first), get<2>(result.first)};
+    checkSafeMagnitude(state.timestamp.count(), "Start stop timestamp out of range");
     return make_pair(std::move(state), std::move(result.second));
   }
 

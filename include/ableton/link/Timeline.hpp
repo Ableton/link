@@ -86,6 +86,7 @@ struct Timeline
         std::move(begin), std::move(end));
     tie(timeline.tempo, timeline.beatOrigin, timeline.timeOrigin) =
       std::move(result.first);
+    checkSafeMagnitude(timeline.timeOrigin.count(), "Timeline origin out of range");
     return make_pair(std::move(timeline), std::move(result.second));
   }
 

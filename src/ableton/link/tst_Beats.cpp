@@ -19,6 +19,7 @@
 
 #include <ableton/link/Beats.hpp>
 #include <ableton/test/CatchWrapper.hpp>
+#include <limits>
 
 namespace ableton
 {
@@ -88,6 +89,24 @@ TEST_CASE("Beats")
     const auto end = toNetworkByteStream(beats, begin(bytes));
     const auto result = Beats::fromNetworkByteStream(begin(bytes), end);
     CHECK(beats == result.first);
+  }
+
+  SECTION("RejectOutOfRangeValueFromByteStream")
+  {
+    for (const auto value : {std::numeric_limits<std::int64_t>::max(),
+                             std::numeric_limits<std::int64_t>::min(),
+                             kMaxSafeMagnitude + 1,
+                             -kMaxSafeMagnitude - 1})
+    {
+      std::vector<std::uint8_t> bytes(sizeof(std::int64_t));
+      discovery::toNetworkByteStream(value, begin(bytes));
+      CHECK_THROWS_AS(
+        Beats::fromNetworkByteStream(begin(bytes), end(bytes)), std::range_error);
+    }
+    std::vector<std::uint8_t> bytes(sizeof(std::int64_t));
+    discovery::toNetworkByteStream(kMaxSafeMagnitude, begin(bytes));
+    CHECK(Beats{kMaxSafeMagnitude}
+          == Beats::fromNetworkByteStream(begin(bytes), end(bytes)).first);
   }
 }
 

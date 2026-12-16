@@ -20,6 +20,7 @@
 #pragma once
 
 #include <ableton/discovery/NetworkByteStreamSerializable.hpp>
+#include <ableton/link/SafeRange.hpp>
 #include <cmath>
 #include <cstdint>
 
@@ -102,6 +103,7 @@ struct Beats
   {
     auto result = discovery::Deserialize<std::int64_t>::fromNetworkByteStream(
       std::move(begin), std::move(end));
+    checkSafeMagnitude(result.first, "Beat value out of range");
     return std::make_pair(Beats{result.first}, std::move(result.second));
   }
 

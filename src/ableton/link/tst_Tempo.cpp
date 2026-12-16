@@ -75,6 +75,18 @@ TEST_CASE("Tempo")
     const auto result = Tempo::fromNetworkByteStream(begin(bytes), end);
     CHECK(tempo == result.first);
   }
+
+  SECTION("RejectNonPositiveBeatDurationFromByteStream")
+  {
+    for (const auto micros :
+         {std::chrono::microseconds{0}, std::chrono::microseconds{-1}})
+    {
+      std::vector<std::uint8_t> bytes(discovery::sizeInByteStream(micros));
+      discovery::toNetworkByteStream(micros, begin(bytes));
+      CHECK_THROWS_AS(
+        Tempo::fromNetworkByteStream(begin(bytes), end(bytes)), std::range_error);
+    }
+  }
 }
 
 } // namespace link

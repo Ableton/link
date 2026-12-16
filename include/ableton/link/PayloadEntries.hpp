@@ -20,6 +20,7 @@
 #pragma once
 
 #include <ableton/discovery/NetworkByteStreamSerializable.hpp>
+#include <ableton/link/SafeRange.hpp>
 #include <cmath>
 #include <cstdint>
 
@@ -58,6 +59,7 @@ struct HostTime
     using namespace std;
     auto result = discovery::Deserialize<chrono::microseconds>::fromNetworkByteStream(
       std::move(begin), std::move(end));
+    checkSafeMagnitude(result.first.count(), "Host time out of range");
     return make_pair(HostTime{std::move(result.first)}, std::move(result.second));
   }
 
@@ -94,6 +96,7 @@ struct GHostTime
     using namespace std;
     auto result = discovery::Deserialize<chrono::microseconds>::fromNetworkByteStream(
       std::move(begin), std::move(end));
+    checkSafeMagnitude(result.first.count(), "Ghost time out of range");
     return make_pair(GHostTime{std::move(result.first)}, std::move(result.second));
   }
 
@@ -130,6 +133,7 @@ struct PrevGHostTime
     using namespace std;
     auto result = discovery::Deserialize<chrono::microseconds>::fromNetworkByteStream(
       std::move(begin), std::move(end));
+    checkSafeMagnitude(result.first.count(), "Previous ghost time out of range");
     return make_pair(PrevGHostTime{std::move(result.first)}, std::move(result.second));
   }
 

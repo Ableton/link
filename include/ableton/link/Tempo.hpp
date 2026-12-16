@@ -21,6 +21,7 @@
 
 #include <ableton/link/Beats.hpp>
 #include <chrono>
+#include <stdexcept>
 
 namespace ableton
 {
@@ -81,6 +82,12 @@ struct Tempo
     auto result =
       discovery::Deserialize<std::chrono::microseconds>::fromNetworkByteStream(
         std::move(begin), std::move(end));
+    // A non-positive beat duration would yield an infinite or negative tempo
+    // and a division by zero when converting back to a duration.
+    if (result.first <= std::chrono::microseconds{0})
+    {
+      throw std::range_error("Invalid tempo.");
+    }
     return std::make_pair(Tempo{std::move(result.first)}, std::move(result.second));
   }
 
