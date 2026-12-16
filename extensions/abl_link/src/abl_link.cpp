@@ -76,7 +76,12 @@ size_t copyStringToBuffer(const std::string &src, char *buffer, size_t buffer_si
 {
   if (buffer && buffer_size > 0)
   {
-    const auto toCopy = std::min(buffer_size - 1, src.size());
+    auto toCopy = std::min(buffer_size - 1, src.size());
+    while (toCopy > 0 && toCopy < src.size()
+           && (static_cast<unsigned char>(src[toCopy]) & 0xC0) == 0x80)
+    {
+      --toCopy;
+    }
     std::memcpy(buffer, src.c_str(), toCopy);
     buffer[toCopy] = '\0';
   }

@@ -82,11 +82,8 @@ inline std::string BasicLinkAudio<Clock>::peerName() const
 template <typename Clock>
 inline void BasicLinkAudio<Clock>::setPeerName(std::string name)
 {
-  if (name.size() > link_audio::v1::kMaxNameSize)
-  {
-    name.resize(link_audio::v1::kMaxNameSize);
-  }
-  this->mController.setName(std::move(name));
+  this->mController.setName(
+    link_audio::v1::truncateUtf8(std::move(name), link_audio::v1::kMaxNameSize));
 }
 
 template <typename Clock>
@@ -122,10 +119,9 @@ template <typename LinkAudio>
 inline LinkAudioSink::LinkAudioSink(LinkAudio& link,
                                     std::string name,
                                     size_t maxNumSamples)
-  : mpImpl{link.mController.addSink(name.size() > link_audio::v1::kMaxNameSize
-                                      ? name.substr(0, link_audio::v1::kMaxNameSize)
-                                      : std::move(name),
-                                    maxNumSamples)}
+  : mpImpl{link.mController.addSink(
+      link_audio::v1::truncateUtf8(std::move(name), link_audio::v1::kMaxNameSize),
+      maxNumSamples)}
 {
 }
 
@@ -136,11 +132,8 @@ inline std::string LinkAudioSink::name() const
 
 inline void LinkAudioSink::setName(std::string name)
 {
-  if (name.size() > link_audio::v1::kMaxNameSize)
-  {
-    name.resize(link_audio::v1::kMaxNameSize);
-  }
-  mpImpl->setName(std::move(name));
+  mpImpl->setName(
+    link_audio::v1::truncateUtf8(std::move(name), link_audio::v1::kMaxNameSize));
 }
 
 inline LinkAudioSink::BufferHandle::BufferHandle(LinkAudioSink& sink)
