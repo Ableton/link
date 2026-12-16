@@ -62,6 +62,11 @@ ableton::link_audio::Id toCppSessionId(const struct abl_link_audio_session_id &i
   return out;
 }
 
+std::string nameFromCString(const char *name)
+{
+  return name ? std::string{name} : std::string{};
+}
+
 char *copyCString(const std::string &value)
 {
   auto *buffer = static_cast<char *>(std::malloc(value.size() + 1));
@@ -325,7 +330,7 @@ extern "C"
 
   void abl_link_audio_set_peer_name(struct abl_link link, const char *name)
   {
-    reinterpret_cast<ableton::LinkAudio *>(link.impl)->setPeerName(name);
+    reinterpret_cast<ableton::LinkAudio *>(link.impl)->setPeerName(nameFromCString(name));
   }
 
   struct abl_link_audio_channel_list abl_link_audio_get_channels(struct abl_link link)
@@ -388,8 +393,9 @@ extern "C"
   struct abl_link_audio_sink abl_link_audio_sink_create(
     struct abl_link link, const char *name, size_t max_num_samples)
   {
-    return {reinterpret_cast<void *>(new ableton::LinkAudioSink(
-      *reinterpret_cast<ableton::LinkAudio *>(link.impl), name, max_num_samples))};
+    return {reinterpret_cast<void *>(
+      new ableton::LinkAudioSink(*reinterpret_cast<ableton::LinkAudio *>(link.impl),
+        nameFromCString(name), max_num_samples))};
   }
 
   void abl_link_audio_sink_destroy(struct abl_link_audio_sink sink)
@@ -406,7 +412,7 @@ extern "C"
 
   void abl_link_audio_sink_set_name(struct abl_link_audio_sink sink, const char *name)
   {
-    reinterpret_cast<ableton::LinkAudioSink *>(sink.impl)->setName(name);
+    reinterpret_cast<ableton::LinkAudioSink *>(sink.impl)->setName(nameFromCString(name));
   }
 
   void abl_link_audio_sink_request_max_num_samples(
