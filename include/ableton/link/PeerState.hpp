@@ -129,6 +129,19 @@ struct PeerState
     return peerState;
   }
 
+  friend bool isPeerStateFromSource(const PeerState& state,
+                                    const discovery::UdpEndpoint& from)
+  {
+    if (!discovery::sameAddressIgnoringScope(
+          state.measurementEndpoint.address(), from.address()))
+    {
+      return false;
+    }
+    return !state.audioEndpoint
+           || discovery::sameAddressIgnoringScope(
+             state.audioEndpoint->address(), from.address());
+  }
+
   NodeState nodeState;
   discovery::UdpEndpoint measurementEndpoint;
   std::optional<discovery::UdpEndpoint> audioEndpoint;

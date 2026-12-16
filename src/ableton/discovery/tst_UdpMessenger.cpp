@@ -51,6 +51,13 @@ struct TestNodeState
     return state;
   }
 
+  static constexpr unsigned short kRejectedSourcePort = 6666;
+
+  friend bool isPeerStateFromSource(const TestNodeState&, const UdpEndpoint& from)
+  {
+    return from.port() != kRejectedSourcePort;
+  }
+
   IdType nodeId;
   int32_t fooVal;
 };
@@ -176,6 +183,30 @@ TEST_CASE("UdpMessenger")
     CHECK(state1.fooVal == handler.peerStates[0].peerState.fooVal);
     REQUIRE(1 == handler.byeByes.size());
     CHECK(state1.nodeId == handler.byeByes[0].peerId);
+  }
+
+  SECTION("IgnorePeerStateRejectedForItsSource")
+  {
+    auto messenger = makeUdpMessenger(
+      util::injectRef(iface), TestNodeState{}, util::injectVal(io.makeIoContext()), 1, 1);
+    auto handler = TestHandler{};
+    messenger.receive(std::ref(handler));
+    const auto rejectedEndpoint =
+      UdpEndpoint{peerEndpoint.address(), TestNodeState::kRejectedSourcePort};
+
+    v1::MessageBuffer buffer;
+    auto end = v1::aliveMessage(state1.nodeId, 3, toPayload(state1), begin(buffer));
+    iface.incomingMessage(rejectedEndpoint, begin(buffer), end);
+    end = v1::responseMessage(state1.nodeId, 3, toPayload(state1), begin(buffer));
+    iface.incomingMessage(rejectedEndpoint, begin(buffer), end);
+
+    CHECK(handler.peerStates.empty());
+
+    // A state from an acceptable source is still delivered afterwards
+    end = v1::aliveMessage(state1.nodeId, 3, toPayload(state1), begin(buffer));
+    iface.incomingMessage(peerEndpoint, begin(buffer), end);
+    REQUIRE(1 == handler.peerStates.size());
+    CHECK(state1.nodeId == handler.peerStates[0].peerState.nodeId);
   }
 
   SECTION("SendByeByeOnDestruction")

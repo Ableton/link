@@ -152,6 +152,11 @@ struct Measurement
 
       if (header.messageType == v1::kPong)
       {
+        if (!discovery::sameEndpointIgnoringScope(from, mEndpoint))
+        {
+          debug(mLog) << "Ignoring Pong message from unexpected endpoint " << from;
+          return;
+        }
         debug(mLog) << "Received Pong message from " << from;
 
         // parse for all entries

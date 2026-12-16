@@ -70,6 +70,44 @@ TEST_CASE("PeerState")
     const auto result = PeerState::fromPayload(nodeId, bytes.begin(), end);
     CHECK(state == result);
   }
+
+  SECTION("V4EndpointsMustMatchSourceAddress")
+  {
+    const auto from = discovery::UdpEndpoint{discovery::makeAddress("10.0.0.7"), 40000};
+    PeerState state{
+      nodeState, discovery::UdpEndpoint({discovery::makeAddress("10.0.0.7"), 6780}), {}};
+    CHECK(isPeerStateFromSource(state, from));
+
+    state.audioEndpoint = discovery::UdpEndpoint({discovery::makeAddress("10.0.0.7"), 1});
+    CHECK(isPeerStateFromSource(state, from));
+
+    state.audioEndpoint = discovery::UdpEndpoint({discovery::makeAddress("10.0.0.8"), 1});
+    CHECK(!isPeerStateFromSource(state, from));
+
+    state.audioEndpoint = std::nullopt;
+    state.measurementEndpoint =
+      discovery::UdpEndpoint({discovery::makeAddress("198.51.100.9"), 6780});
+    CHECK(!isPeerStateFromSource(state, from));
+  }
+
+  SECTION("V6EndpointsMustMatchSourceAddressIgnoringScope")
+  {
+    const auto from =
+      discovery::UdpEndpoint{discovery::makeAddress("fe80::8080%3"), 40000};
+    PeerState state{nodeState,
+                    discovery::UdpEndpoint({discovery::makeAddress("fe80::8080"), 6780}),
+                    {}};
+    CHECK(isPeerStateFromSource(state, from));
+
+    state.measurementEndpoint =
+      discovery::UdpEndpoint({discovery::makeAddress("fe80::8081"), 6780});
+    CHECK(!isPeerStateFromSource(state, from));
+
+    // Address family must match as well
+    state.measurementEndpoint =
+      discovery::UdpEndpoint({discovery::makeAddress("10.0.0.7"), 6780});
+    CHECK(!isPeerStateFromSource(state, from));
+  }
 }
 
 } // namespace link

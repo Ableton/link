@@ -56,5 +56,24 @@ AsioAddrType makeAddressFromBytes(const char* pAddr, uint32_t scopeId)
   return AsioAddrType{bytes, scopeId};
 }
 
+inline bool sameAddressIgnoringScope(const IpAddress& lhs, const IpAddress& rhs)
+{
+  if (lhs.is_v4() && rhs.is_v4())
+  {
+    return lhs.to_v4() == rhs.to_v4();
+  }
+  if (lhs.is_v6() && rhs.is_v6())
+  {
+    return lhs.to_v6().to_bytes() == rhs.to_v6().to_bytes();
+  }
+  return false;
+}
+
+inline bool sameEndpointIgnoringScope(const UdpEndpoint& lhs, const UdpEndpoint& rhs)
+{
+  return lhs.port() == rhs.port()
+         && sameAddressIgnoringScope(lhs.address(), rhs.address());
+}
+
 } // namespace discovery
 } // namespace ableton

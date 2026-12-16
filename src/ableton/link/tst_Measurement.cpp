@@ -139,7 +139,7 @@ TEST_CASE("PeerMeasurement")
 {
   using Micros = std::chrono::microseconds;
   TFixture fixture;
-  const auto endpoint = discovery::UdpEndpoint(discovery::makeAddress("127.0.0.1"), 8888);
+  const auto endpoint = fixture.mStateQuery.mState.measurementEndpoint;
 
   SECTION("SendPingsOnConstruction")
   {
@@ -196,6 +196,29 @@ TEST_CASE("PeerMeasurement")
 
     CHECK(2 == fixture.socket().sentMessages.size());
     CHECK(2 == fixture.mMeasurement.mpImpl->mData.size());
+  }
+
+  SECTION("IgnorePongFromUnexpectedEndpoint")
+  {
+    const auto id = SessionMembership{fixture.mStateQuery.mState.nodeState.sessionId};
+    const auto ht = HostTime{Micros(2)};
+    const auto gt = GHostTime{Micros(3)};
+    const auto pgt = PrevGHostTime{Micros(1)};
+    const auto payload = discovery::makePayload(id, gt, ht, pgt);
+
+    v1::MessageBuffer buffer;
+    const auto msgBegin = std::begin(buffer);
+    const auto msgEnd = v1::pongMessage(payload, msgBegin);
+
+    fixture.socket().incomingMessage(
+      discovery::UdpEndpoint(discovery::makeAddress("127.0.0.1"), 7777),
+      msgBegin,
+      msgEnd);
+    fixture.socket().incomingMessage(
+      discovery::UdpEndpoint(discovery::makeAddress("10.0.0.1"), 9999), msgBegin, msgEnd);
+
+    CHECK(1 == fixture.socket().sentMessages.size());
+    CHECK(0 == fixture.mMeasurement.mpImpl->mData.size());
   }
 }
 

@@ -290,10 +290,10 @@ private:
         {
         case v1::kAlive:
           sendResponse(from);
-          receivePeerState(std::move(result.first), result.second, messageEnd);
+          receivePeerState(std::move(result.first), result.second, messageEnd, from);
           break;
         case v1::kResponse:
-          receivePeerState(std::move(result.first), result.second, messageEnd);
+          receivePeerState(std::move(result.first), result.second, messageEnd, from);
           break;
         case v1::kByeBye:
           receiveByeBye(std::move(result.first.ident));
@@ -308,12 +308,20 @@ private:
     template <typename It>
     void receivePeerState(v1::MessageHeader<NodeId> header,
                           It payloadBegin,
-                          It payloadEnd)
+                          It payloadEnd,
+                          const UdpEndpoint& from)
     {
       try
       {
         auto state = NodeState::fromPayload(
           std::move(header.ident), std::move(payloadBegin), std::move(payloadEnd));
+
+        if (!isPeerStateFromSource(state, from))
+        {
+          info(mIo->log()) << "Ignoring peer state from " << from
+                           << " advertising endpoints on another address";
+          return;
+        }
 
         // Handlers must only be called once
         auto handler = std::move(mPeerStateHandler);
