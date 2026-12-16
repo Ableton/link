@@ -75,6 +75,8 @@ struct ArrangementTimeline
     using namespace discovery;
     auto result = Deserialize<ArrangementTimelineTuple>::fromNetworkByteStream(
       std::move(begin), std::move(end));
+    checkSafeMagnitude(
+      std::get<2>(result.first).count(), "Arrangement timestamp out of range");
     return std::make_pair(
       ArrangementTimeline{
         std::get<0>(result.first), std::get<1>(result.first), std::get<2>(result.first)},
