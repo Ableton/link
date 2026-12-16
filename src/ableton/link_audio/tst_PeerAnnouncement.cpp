@@ -78,6 +78,27 @@ TEST_CASE("PeerAnnouncement")
     CHECK(deserialized.peerInfo == peerInfo);
     CHECK(deserialized.channels == channels);
   }
+
+  SECTION("ReceivedPeerNameIsSanitized")
+  {
+    const auto peerInfo = PeerInfo{std::string(v1::kMaxNameSize, 'x') + "\x02tail"};
+    std::vector<uint8_t> bytes(sizeInByteStream(peerInfo));
+    toNetworkByteStream(peerInfo, bytes.begin());
+
+    const auto received = PeerInfo::fromNetworkByteStream(bytes.begin(), bytes.end());
+    CHECK(std::string(v1::kMaxNameSize, 'x') == received.first.name);
+  }
+
+  SECTION("ReceivedPeerNameIsNotCutInsideUtf8Sequence")
+  {
+    // 255 ascii bytes followed by a two byte umlaut crossing the limit
+    const auto peerInfo = PeerInfo{std::string(v1::kMaxNameSize - 1, 'x') + "\xC3\xBC"};
+    std::vector<uint8_t> bytes(sizeInByteStream(peerInfo));
+    toNetworkByteStream(peerInfo, bytes.begin());
+
+    const auto received = PeerInfo::fromNetworkByteStream(bytes.begin(), bytes.end());
+    CHECK(std::string(v1::kMaxNameSize - 1, 'x') == received.first.name);
+  }
 }
 
 } // namespace link_audio

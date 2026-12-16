@@ -21,6 +21,7 @@
 
 #include <ableton/discovery/NetworkByteStreamSerializable.hpp>
 #include <ableton/link_audio/Id.hpp>
+#include <ableton/link_audio/v1/Messages.hpp>
 
 namespace ableton
 {
@@ -52,7 +53,9 @@ struct ChannelAnnouncement
     auto [name, nameEnd] =
       discovery::Deserialize<std::string>::fromNetworkByteStream(begin, end);
     auto [id, idEnd] = discovery::Deserialize<Id>::fromNetworkByteStream(nameEnd, end);
-    return std::make_pair(ChannelAnnouncement{std::move(name), std::move(id)}, idEnd);
+    return std::make_pair(
+      ChannelAnnouncement{v1::sanitizeReceivedName(std::move(name)), std::move(id)},
+      idEnd);
   }
 
   friend bool operator==(const ChannelAnnouncement& lhs, const ChannelAnnouncement& rhs)

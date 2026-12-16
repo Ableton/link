@@ -20,6 +20,7 @@
 #pragma once
 
 #include <ableton/discovery/NetworkByteStreamSerializable.hpp>
+#include <ableton/link_audio/v1/Messages.hpp>
 #include <cstdint>
 #include <string>
 #include <tuple>
@@ -64,7 +65,7 @@ struct PeerInfo
     PeerInfo peerInfo;
     auto result =
       Deserialize<std::string>::fromNetworkByteStream(std::move(begin), std::move(end));
-    peerInfo.name = std::move(result.first);
+    peerInfo.name = v1::sanitizeReceivedName(std::move(result.first));
     return make_pair(std::move(peerInfo), std::move(result.second));
   }
 

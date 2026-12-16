@@ -46,6 +46,39 @@ TEST_CASE("AudioChannels")
                .first);
   }
 
+  SECTION("ReceivedNamesAreSanitized")
+  {
+    const auto longName = std::string(v1::kMaxNameSize + 50, 'a');
+    auto channels = ChannelAnnouncements{{ChannelAnnouncement{longName, foo.id},
+                                          ChannelAnnouncement{"a\x01\nb\x7f", bar.id}}};
+    auto bytes = std::vector<uint8_t>(sizeInByteStream(channels));
+    toNetworkByteStream(channels, bytes.begin());
+
+    const auto received =
+      discovery::Deserialize<ChannelAnnouncements>::fromNetworkByteStream(
+        bytes.begin(), bytes.end())
+        .first;
+    REQUIRE(2 == received.channels.size());
+    CHECK(std::string(v1::kMaxNameSize, 'a') == received.channels[0].name);
+    CHECK("a  b " == received.channels[1].name);
+  }
+
+  SECTION("ReceivedNamesAreNotCutInsideUtf8Sequence")
+  {
+    // 254 ascii bytes followed by a three byte euro sign crossing the limit
+    const auto name = std::string(v1::kMaxNameSize - 2, 'a') + "\xE2\x82\xAC";
+    auto channels = ChannelAnnouncements{{ChannelAnnouncement{name, foo.id}}};
+    auto bytes = std::vector<uint8_t>(sizeInByteStream(channels));
+    toNetworkByteStream(channels, bytes.begin());
+
+    const auto received =
+      discovery::Deserialize<ChannelAnnouncements>::fromNetworkByteStream(
+        bytes.begin(), bytes.end())
+        .first;
+    REQUIRE(1 == received.channels.size());
+    CHECK(std::string(v1::kMaxNameSize - 2, 'a') == received.channels[0].name);
+  }
+
   SECTION("ByesRoundtrip")
   {
     auto channels = ChannelByes{{ChannelBye{foo.id}, ChannelBye{bar.id}}};

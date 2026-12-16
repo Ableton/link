@@ -22,6 +22,7 @@
 #include <ableton/discovery/Payload.hpp>
 #include <ableton/link/NodeId.hpp>
 #include <array>
+#include <string>
 
 namespace ableton
 {
@@ -43,6 +44,35 @@ static constexpr std::size_t kMaxNameSize = 256;
 static constexpr std::uint8_t kMaxTtl = 10;
 // Upper bound on the bookkeeping that peers can populate.
 static constexpr std::size_t kMaxChannels = 1024;
+
+// Truncate to at most maxBytes without cutting a UTF-8 sequence in half.
+inline std::string truncateUtf8(std::string s, const std::size_t maxBytes)
+{
+  if (s.size() > maxBytes)
+  {
+    auto cut = maxBytes;
+    while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0) == 0x80)
+    {
+      --cut;
+    }
+    s.resize(cut);
+  }
+  return s;
+}
+
+inline std::string sanitizeReceivedName(std::string name)
+{
+  name = truncateUtf8(std::move(name), kMaxNameSize);
+  for (auto& c : name)
+  {
+    const auto byte = static_cast<unsigned char>(c);
+    if (byte < 0x20 || byte == 0x7f)
+    {
+      c = ' ';
+    }
+  }
+  return name;
+}
 // Utility typedef for an array of bytes of maximum message size
 using MessageBuffer = std::array<uint8_t, v1::kMaxMessageSize>;
 
