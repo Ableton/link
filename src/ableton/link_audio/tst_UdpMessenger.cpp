@@ -507,6 +507,7 @@ TEST_CASE("UdpMessenger")
 
   SECTION("ReceiveChannelByes")
   {
+    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
     const auto expectedByes =
       ChannelByes{{{Id::random<Random>()}, {Id::random<Random>()}}};
 
@@ -519,6 +520,7 @@ TEST_CASE("UdpMessenger")
 
   SECTION("ReceiveChannelByesWithTruncatedEntryDoesNotThrow")
   {
+    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
     auto payload = std::vector<uint8_t>{};
     appendToByteStream(payload, discovery::PayloadEntryHeader{ChannelByes::key, 8});
     payload.insert(payload.end(), {0, 0, 0, 0});
@@ -563,6 +565,7 @@ TEST_CASE("UdpMessenger")
 
   SECTION("ReceiveChannelRequest")
   {
+    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
     handler.channelRequests.clear();
     const auto receivedRequest = ChannelRequest{peerId, Id::random<Random>()};
     receiveMessage(v1::kChannelRequest, toPayload(receivedRequest));
@@ -574,6 +577,7 @@ TEST_CASE("UdpMessenger")
 
   SECTION("ReceiveChannelStopRequest")
   {
+    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
     handler.channelStopRequests.clear();
     const auto receivedRequest = ChannelStopRequest{peerId, Id::random<Random>()};
     receiveMessage(v1::kStopChannelRequest, toPayload(receivedRequest));
@@ -585,9 +589,56 @@ TEST_CASE("UdpMessenger")
 
   SECTION("ReceiveAudioBuffer")
   {
+    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
     receiveMessage(v1::kAudioBuffer, discovery::makePayload());
 
     CHECK(1 == handler.audioBufferCallsCount);
+  }
+
+  SECTION("IgnoreRequestsByesAndAudioFromUnknownPeers")
+  {
+    auto receiveAll = [&]
+    {
+      handler.channelRequests.clear();
+      handler.channelStopRequests.clear();
+      handler.audioBufferCallsCount = 0;
+      observer.channelByes.clear();
+      receiveMessage(
+        v1::kChannelRequest, toPayload(ChannelRequest{peerId, Id::random<Random>()}));
+      receiveMessage(v1::kStopChannelRequest,
+                     toPayload(ChannelStopRequest{peerId, Id::random<Random>()}));
+      receiveMessage(v1::kAudioBuffer, discovery::makePayload());
+      receiveMessage(
+        v1::kChannelByes, discovery::makePayload(ChannelByes{{{Id::random<Random>()}}}));
+    };
+    auto expectIgnored = [&]
+    {
+      CHECK(handler.channelRequests.empty());
+      CHECK(handler.channelStopRequests.empty());
+      CHECK(0 == handler.audioBufferCallsCount);
+      CHECK(observer.channelByes.empty());
+    };
+
+    SECTION("PeerNotDiscovered")
+    {
+      receiveAll();
+      expectIgnored();
+    }
+
+    SECTION("PeerDiscoveredAtAnotherEndpoint")
+    {
+      messenger.sawLinkAudioEndpoint(
+        peerId, discovery::UdpEndpoint{peerEndpoint.address(), 1901});
+      receiveAll();
+      expectIgnored();
+    }
+
+    SECTION("AnotherPeerDiscoveredAtThisEndpoint")
+    {
+      messenger.sawLinkAudioEndpoint(Id::random<Random>(), peerEndpoint);
+      receiveAll();
+      expectIgnored();
+    }
   }
 
   SECTION("IgnoreMessageFromSelf")

@@ -368,6 +368,14 @@ private:
 
     void listen() { mpInterface->receive(util::makeAsyncSafe(this->shared_from_this())); }
 
+    bool isKnownReceiver(const link::NodeId& id, const discovery::UdpEndpoint& from) const
+    {
+      return std::any_of(mReceivers.begin(),
+                         mReceivers.end(),
+                         [&](const auto& receiver)
+                         { return receiver.id == id && receiver.endpoint == from; });
+    }
+
     template <typename It>
     void operator()(const discovery::UdpEndpoint& from,
                     const It messageBegin,
@@ -390,19 +398,20 @@ private:
           receivePing(result.second, messageEnd, from);
           break;
         case v1::kChannelByes:
-          receiveChannelByes(result.second, messageEnd);
+          receiveChannelByes(std::move(result.first), result.second, messageEnd, from);
           break;
         case v1::kPong:
           receivePong(result.second, messageEnd, from);
           break;
         case v1::kChannelRequest:
-          receiveChannelRequest(std::move(result.first), result.second, messageEnd);
+          receiveChannelRequest(std::move(result.first), result.second, messageEnd, from);
           break;
         case v1::kStopChannelRequest:
-          receiveChannelStopRequest(std::move(result.first), result.second, messageEnd);
+          receiveChannelStopRequest(
+            std::move(result.first), result.second, messageEnd, from);
           break;
         case v1::kAudioBuffer:
-          receiveAudioBuffer(std::move(result.first), result.second, messageEnd);
+          receiveAudioBuffer(std::move(result.first), result.second, messageEnd, from);
           break;
         default:
           info(mIo->log()) << "Unknown message received of type: " << header.messageType;
@@ -508,8 +517,16 @@ private:
     }
 
     template <typename It>
-    void receiveChannelByes(It payloadBegin, It payloadEnd)
+    void receiveChannelByes(v1::MessageHeader header,
+                            It payloadBegin,
+                            It payloadEnd,
+                            const discovery::UdpEndpoint& from)
     {
+      if (!isKnownReceiver(header.ident, from))
+      {
+        debug(mIo->log()) << "Ignoring channel byes from unknown peer at " << from;
+        return;
+      }
       auto byes = ChannelByes{};
       try
       {
@@ -532,8 +549,16 @@ private:
     }
 
     template <typename It>
-    void receiveChannelRequest(v1::MessageHeader header, It payloadBegin, It payloadEnd)
+    void receiveChannelRequest(v1::MessageHeader header,
+                               It payloadBegin,
+                               It payloadEnd,
+                               const discovery::UdpEndpoint& from)
     {
+      if (!isKnownReceiver(header.ident, from))
+      {
+        debug(mIo->log()) << "Ignoring channel request from unknown peer at " << from;
+        return;
+      }
       try
       {
         auto request = ChannelRequest::fromPayload(
@@ -549,8 +574,15 @@ private:
     template <typename It>
     void receiveChannelStopRequest(v1::MessageHeader header,
                                    It payloadBegin,
-                                   It payloadEnd)
+                                   It payloadEnd,
+                                   const discovery::UdpEndpoint& from)
     {
+      if (!isKnownReceiver(header.ident, from))
+      {
+        debug(mIo->log()) << "Ignoring channel stop request from unknown peer at "
+                          << from;
+        return;
+      }
       try
       {
         auto stopRequest = ChannelStopRequest::fromPayload(
@@ -564,8 +596,16 @@ private:
     }
 
     template <typename It>
-    void receiveAudioBuffer(v1::MessageHeader header, It payloadBegin, It payloadEnd)
+    void receiveAudioBuffer(v1::MessageHeader header,
+                            It payloadBegin,
+                            It payloadEnd,
+                            const discovery::UdpEndpoint& from)
     {
+      if (!isKnownReceiver(header.ident, from))
+      {
+        debug(mIo->log()) << "Ignoring audio buffer from unknown peer at " << from;
+        return;
+      }
       try
       {
         mChannelsMessageHandler->receiveAudioBuffer(payloadBegin, payloadEnd);
