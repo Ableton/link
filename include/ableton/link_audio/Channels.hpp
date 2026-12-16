@@ -398,14 +398,14 @@ private:
     {
       using namespace std;
 
-      vector<Id> removedChannelIds;
+      vector<tuple<discovery::IpAddress, Id>> removedChannels;
       for (const auto& info : mChannels)
       {
         if (none_of(connectedPeersBegin,
                     connectedPeersEnd,
                     [&](const auto& peerId) { return peerId == info.channel.peerId; }))
         {
-          removedChannelIds.push_back(info.channel.id);
+          removedChannels.emplace_back(info.gatewayAddr, info.channel.id);
         }
       }
 
@@ -427,9 +427,10 @@ private:
                   end(mChannelTimeouts),
                   [&](const auto& timeout)
                   {
-                    const auto& id = std::get<Id>(timeout);
-                    return find(begin(removedChannelIds), end(removedChannelIds), id)
-                           != end(removedChannelIds);
+                    const auto key =
+                      tie(std::get<discovery::IpAddress>(timeout), std::get<Id>(timeout));
+                    return find(begin(removedChannels), end(removedChannels), key)
+                           != end(removedChannels);
                   }),
         end(mChannelTimeouts));
 

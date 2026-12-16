@@ -260,6 +260,25 @@ TEST_CASE("Channels")
       checkChannel(foo, uniqueChannels);
     }
 
+    SECTION("PruningPeerPreservesChannelTimeoutOnAnotherGateway")
+    {
+      auto changedFoo = foo;
+      changedFoo.announcement.nodeId = Id::random<Random>();
+      auto observer2 = makeGatewayObserver(channels, gateway2);
+      sawAnnouncement(observer2, changedFoo);
+      REQUIRE(2 == channels.sessionChannels(sessionId).size());
+
+      const auto connectedPeers = std::vector<Id>{changedFoo.announcement.nodeId};
+      channels.prunePeerChannels(begin(connectedPeers), end(connectedPeers));
+
+      const auto remainingChannels = channels.sessionChannels(sessionId);
+      REQUIRE(1 == remainingChannels.size());
+      checkChannel(changedFoo, remainingChannels);
+
+      io.advanceTime(std::chrono::seconds(changedFoo.ttl + 2));
+      CHECK(channels.sessionChannels(sessionId).empty());
+    }
+
     SECTION("Timeout")
     {
       io.advanceTime(std::chrono::seconds(5));
