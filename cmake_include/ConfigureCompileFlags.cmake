@@ -59,6 +59,16 @@ if(UNIX)
     )
   endif()
 
+  # UBSan support
+  if(LINK_ENABLE_UBSAN)
+    set(build_flags_COMMON_LIST
+      ${build_flags_COMMON_LIST}
+      "-fsanitize=undefined"
+      "-fno-sanitize-recover=undefined"
+      "-fno-omit-frame-pointer"
+    )
+  endif()
+
 # __        ___           _
 # \ \      / (_)_ __   __| | _____      _____
 #  \ \ /\ / /| | '_ \ / _` |/ _ \ \ /\ / / __|

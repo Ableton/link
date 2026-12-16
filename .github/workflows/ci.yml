@@ -57,6 +57,11 @@ jobs:
             configuration: Release
             cxx: g++-14
             audio-driver: Alsa
+          - os: ubuntu-24.04
+            configuration: Debug
+            cxx: clang++-18
+            audio-driver: Alsa
+            sanitizers: ON
 
       fail-fast: false
     runs-on: ${{ matrix.os }}
@@ -77,14 +82,27 @@ jobs:
           if [[ "${{ matrix.audio-driver }}" == "Jack" ]]; then
             args+=(-DLINK_BUILD_JACK=ON)
           fi
+          if [[ "${{ matrix.sanitizers }}" == "ON" ]]; then
+            args+=(-DLINK_ENABLE_ASAN=ON -DLINK_ENABLE_UBSAN=ON)
+          fi
           cmake "${args[@]}"
       - name: Build
         run: cmake --build build --config ${{ matrix.configuration }}
       - name: Test
+        if: matrix.sanitizers != 'ON'
         run: |
           valgrind --leak-check=full --show-reachable=yes --gen-suppressions=all --error-exitcode=1 --track-origins=yes --suppressions=ci/memcheck.supp build/bin/LinkCoreTest
           valgrind --leak-check=full --show-reachable=yes --gen-suppressions=all --error-exitcode=1 --track-origins=yes --suppressions=ci/memcheck.supp build/bin/LinkDiscoveryTest
           valgrind --leak-check=full --show-reachable=yes --gen-suppressions=all --error-exitcode=1 --track-origins=yes --suppressions=ci/memcheck.supp build/bin/LinkAudioTest
+      - name: Test with sanitizers
+        if: matrix.sanitizers == 'ON'
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          build/bin/LinkCoreTest
+          build/bin/LinkDiscoveryTest
+          build/bin/LinkAudioTest
 
   windows:
     strategy:

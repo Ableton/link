@@ -14,6 +14,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 if(UNIX)
   option(LINK_ENABLE_ASAN "Build with Address Sanitizier (ASan)" OFF)
+  option(LINK_ENABLE_UBSAN "Build with Undefined Behavior Sanitizer (UBSan)" OFF)
   option(LINK_BUILD_JACK "Build example applications with JACK support" OFF)
 endif()
 
