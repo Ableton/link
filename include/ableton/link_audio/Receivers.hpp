@@ -20,6 +20,7 @@
 #pragma once
 
 #include <ableton/link_audio/ChannelRequests.hpp>
+#include <ableton/link_audio/v1/Messages.hpp>
 #include <ableton/util/Injected.hpp>
 #include <chrono>
 #include <memory>
@@ -90,8 +91,10 @@ private:
       }
 
       const auto now = mPruneTimer.now();
-      auto receiver = Receiver{
-        mGetSender->forPeer(request.peerId), request, now + std::chrono::seconds(ttl)};
+      const auto clampedTtl = (std::min)(ttl, v1::kMaxTtl);
+      auto receiver = Receiver{mGetSender->forPeer(request.peerId),
+                               request,
+                               now + std::chrono::seconds(clampedTtl)};
 
       mReceivers.insert(upper_bound(mReceivers.begin(),
                                     mReceivers.end(),

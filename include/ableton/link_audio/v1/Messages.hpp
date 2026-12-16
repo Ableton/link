@@ -39,6 +39,10 @@ static constexpr std::size_t kMaxMessageSize = 1200;
 static constexpr std::size_t kHeaderSize = 24;
 static constexpr std::size_t kMaxPayloadSize = kMaxMessageSize - kHeaderSize;
 static constexpr std::size_t kMaxNameSize = 256;
+// Received time-to-live values are clamped to this many seconds
+static constexpr std::uint8_t kMaxTtl = 10;
+// Upper bound on the bookkeeping that peers can populate.
+static constexpr std::size_t kMaxChannels = 1024;
 // Utility typedef for an array of bytes of maximum message size
 using MessageBuffer = std::array<uint8_t, v1::kMaxMessageSize>;
 

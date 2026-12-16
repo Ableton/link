@@ -34,6 +34,12 @@ const std::size_t kMaxMessageSize = 512;
 // Utility typedef for an array of bytes of maximum message size
 using MessageBuffer = std::array<uint8_t, v1::kMaxMessageSize>;
 
+// Max TTL accepted to avoid flooding due to giant TTLs
+const std::uint8_t kMaxTtl = 10;
+
+// Max number to avoid flooding
+const std::size_t kMaxPeersPerGateway = 1024;
+
 using MessageType = uint8_t;
 using SessionGroupId = uint16_t;
 

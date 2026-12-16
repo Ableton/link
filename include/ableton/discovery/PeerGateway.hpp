@@ -22,6 +22,7 @@
 #include <ableton/discovery/UdpMessenger.hpp>
 #include <ableton/discovery/v1/Messages.hpp>
 #include <ableton/util/SafeAsyncHandler.hpp>
+#include <algorithm>
 #include <memory>
 
 namespace ableton
@@ -114,8 +115,15 @@ private:
         // as it will be re-inserted below.
         mPeerTimeouts.erase(existing);
       }
+      else if (mPeerTimeouts.size() >= v1::kMaxPeersPerGateway)
+      {
+        info(mIo->log()) << "Ignoring new peer " << peerId << ": peer limit reached";
+        return;
+      }
 
-      auto newTo = make_pair(mPruneTimer.now() + std::chrono::seconds(ttl), peerId);
+      const auto clampedTtl = (std::min)(ttl, static_cast<int>(v1::kMaxTtl));
+      auto newTo =
+        make_pair(mPruneTimer.now() + std::chrono::seconds(clampedTtl), peerId);
       mPeerTimeouts.insert(
         upper_bound(begin(mPeerTimeouts), end(mPeerTimeouts), newTo, TimeoutCompare{}),
         std::move(newTo));

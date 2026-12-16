@@ -50,6 +50,7 @@ class Sessions
 {
 public:
   using Timer = typename util::Injected<IoContext>::type::Timer;
+  static constexpr std::size_t kMaxOtherSessions = 1024;
 
   Sessions(Session init,
            util::Injected<Peers> peers,
@@ -92,6 +93,11 @@ public:
         equal_range(begin(mOtherSessions), end(mOtherSessions), session, SessionIdComp{});
       if (range.first == range.second)
       {
+        if (mOtherSessions.size() >= kMaxOtherSessions)
+        {
+          debug(mIo->log()) << "Ignoring session " << sid << ": session limit reached";
+          return mCurrent.timeline;
+        }
         // brand new session, insert it into our list of known
         // sessions and launch a measurement
         launchSessionMeasurement(session);

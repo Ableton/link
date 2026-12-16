@@ -23,6 +23,7 @@
 #include <ableton/link_audio/ChannelAnnouncements.hpp>
 #include <ableton/link_audio/Id.hpp>
 #include <ableton/link_audio/PeerAnnouncement.hpp>
+#include <ableton/link_audio/v1/Messages.hpp>
 #include <ableton/util/Injected.hpp>
 #include <algorithm>
 #include <cassert>
@@ -282,6 +283,10 @@ private:
           if (timeout != end(mChannelTimeouts))
           {
             mChannelTimeouts.erase(timeout);
+          }
+          else if (mChannelTimeouts.size() >= v1::kMaxChannels)
+          {
+            continue;
           }
 
           auto newTo = std::make_tuple(mPruneTimer.now() + std::chrono::seconds(ttl),

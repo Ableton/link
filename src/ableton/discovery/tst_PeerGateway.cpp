@@ -152,6 +152,31 @@ TEST_CASE("PeerGateway")
     expectPeersTimedOut({peerA.ident()}, observer);
   }
 
+  SECTION("TtlIsClamped")
+  {
+    messenger.receivePeerState({peerA, 60});
+    io.advanceTime(std::chrono::seconds(v1::kMaxTtl) + std::chrono::seconds(2));
+
+    expectPeersTimedOut({peerA.ident()}, observer);
+  }
+
+  SECTION("NewPeersBeyondLimitAreIgnored")
+  {
+    for (auto i = std::size_t{0}; i < v1::kMaxPeersPerGateway; ++i)
+    {
+      messenger.receivePeerState({TestNodeState{"peer" + std::to_string(i), 120}, 5});
+    }
+    messenger.receivePeerState({peerB, 5});
+    io.flush();
+
+    CHECK(v1::kMaxPeersPerGateway == observer.mPeersSeen.size());
+
+    // Known peers are still updated
+    messenger.receivePeerState({TestNodeState{"peer0", 130}, 5});
+    io.flush();
+    CHECK(v1::kMaxPeersPerGateway + 1 == observer.mPeersSeen.size());
+  }
+
   SECTION("PeerTimesOutAndIsSeenAgain")
   {
     messenger.receivePeerState({peerA, 5});

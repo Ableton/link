@@ -109,6 +109,16 @@ TEST_CASE("Receivers")
       CHECK(receivers.empty());
     }
   }
+
+  SECTION("TtlIsClamped")
+  {
+    getSender.mSendHandlers[id1] = SendHandler{id};
+    receivers.receiveChannelRequest(ChannelRequest{id1, id}, 255);
+    CHECK(!receivers.empty());
+
+    io.advanceTime(std::chrono::seconds(v1::kMaxTtl) + std::chrono::seconds(2));
+    CHECK(receivers.empty());
+  }
 }
 
 } // namespace link_audio
